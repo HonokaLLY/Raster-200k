@@ -4,7 +4,7 @@
 
 Companion project for *Raster-200k: Exposing and Bridging the Modality Gap in Visually-Rendered Question Answering*.
 
-> Code is coming soon. This repository currently contains a project overview and figures from the paper. The final training and inference implementation, model adapters, and dataset instructions will be added in a subsequent release.
+> Code is coming soon. This repository currently contains a project overview and figures from the paper. The final training and inference implementation and dataset instructions will be added in a subsequent release.
 
 ## What problem does this study address?
 
@@ -54,7 +54,6 @@ The final configuration uses eight recurrent latent steps, language-layer LoRA, 
 | --- | --- |
 | Project overview and paper figures | Available in this repository |
 | Final-model training and inference code | Coming soon |
-| Final model adapters | Coming soon |
 | Dataset access and evaluation instructions | Coming soon |
 
 The upcoming code release will focus on the final model's training and inference workflow. Ablation implementations, experiment outputs, and intermediate training artifacts are outside its scope.
