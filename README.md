@@ -55,5 +55,3 @@ At inference time, the student needs only the rendered page and the instructions
 ## Training and Inference
 
 Coming soon.
-
-## Citation
