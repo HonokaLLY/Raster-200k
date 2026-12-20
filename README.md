@@ -1,63 +1,59 @@
-# MP-OPD
+# Raster-200k: Exposing and Bridging the Modality Gap in Visually-Rendered Question Answering
 
-**Modality-Privileged On-Policy Distillation**
+**📄 Paper (coming soon)** | [**🤗 Dataset**](https://huggingface.co/datasets/CNhow/Raster-200k) | [**🧪 Evaluation**](https://huggingface.co/datasets/CNhow/Raster-200k/blob/main/examples/README.md) | [**📊 Results**](#results) | [**🧠 MP-OPD**](#mp-opd)
 
-Companion project for *Raster-200k: Exposing and Bridging the Modality Gap in Visually-Rendered Question Answering*.
+**How much does a model lose when it has to read the question from an image?** On Raster-200k, Qwen3-VL-8B answers **47.93%** of questions correctly from the page alone. Giving it the same page alongside the original question text raises accuracy to **69.97%**.
 
-**Dataset** · [Raster-200k on Hugging Face](https://huggingface.co/datasets/CNhow/Raster-200k)
+**Raster-200k** measures this gap across languages, subjects, and page layouts. **Modality-Privileged On-Policy Distillation (MP-OPD)** uses the original text during training to improve how a model answers questions from images alone.
 
-> Training and inference code is coming soon.
+![Raster-200k examples, capability distribution, and paired results with and without question text](assets/dataset-overview.png)
 
-## What problem does this study address?
+## Results
 
-Questions in screenshots, documents, and examination pages require a multimodal model to read the page before solving the problem. The relevant information may be spread across prose, answer options, mathematical expressions, tables, and diagrams. Access to the same question as ordinary text can lead to substantially different performance.
+Accuracy (%) on the **67,028** single-question examples in the V1.0 test split, from Table 1 of the paper. Both models receive the rendered page and the same instructions. MP-OPD improves overall accuracy by **10.12 percentage points**.
 
-Raster-200k studies this input-modality gap using paired question content and controlled page layouts. It supports comparisons between question images alone and images with the original question text, as well as single-question and multi-question pages.
+| Model | GQA | M | NS | HSS | PA | GVU | Overall |
+| :-- | --: | --: | --: | --: | --: | --: | --: |
+| Qwen3-VL-4B-Instruct | 14.27 | 34.08 | 35.95 | 37.67 | 34.08 | 78.24 | 38.29 |
+| + MP-OPD | **23.64** | **54.45** | **46.76** | **48.79** | **42.89** | **81.99** | **48.41** |
 
-![Dataset overview and paired input comparison](assets/dataset-overview.png)
+GQA = General Question Answering · M = Mathematics · NS = Natural Science · HSS = Humanities and Social Sciences · PA = Professional and Applied · GVU = General Visual Understanding
 
-*Overview from the paper: paired input-modality results, dataset composition, and example question pages.*
+The original MP-OPD training set shares 927 of its 3,070 questions with the V1.0 test split. See the [split details](https://huggingface.co/datasets/CNhow/Raster-200k/blob/main/docs/DATA_FORMAT.md) for the exact relationship between the paper and the dataset release.
 
-## The benchmark
+## Dataset
 
-The collection contains **206,889 question records from 13 source datasets**, in English and Chinese. It covers six capability categories:
+[Raster-200k on Hugging Face](https://huggingface.co/datasets/CNhow/Raster-200k) contains **206,889 questions** in Chinese and English from **13 datasets**. Each record pairs the original question with two page layouts.
 
-- General Question Answering
-- Mathematics
-- Natural Science
-- Humanities and Social Sciences
-- Professional and Applied
-- General Visual Understanding
+- **`one_one`** shows one question, which can span several pages.
+- **`batch`** places multiple numbered questions on shared pages. The model answers the requested question number.
 
-Each question is associated with its original text, answer annotations, source metadata, and rendered views. The `one_one` view contains one question per example, potentially across multiple pages. The `batch` view places multiple numbered questions on shared pages. Native images, formulas, and diagrams provide visual evidence alongside the rendered text.
+![How question text, mathematical notation, diagrams, and native images become rendered pages](assets/rendering-pipeline.png)
 
-![Question-page rendering pipeline](assets/rendering-pipeline.png)
+## Evaluation
 
-*The rendering pipeline combines question text, mathematical notation, diagrams, and native images into question pages.*
+The [evaluation guide](https://huggingface.co/datasets/CNhow/Raster-200k/blob/main/examples/README.md) explains how to run a model on the full test split or select individual capabilities and sources. To try five MATH questions, run the following commands from the dataset repository root with PyTorch and torchvision installed.
 
-## Modality-Privileged On-Policy Distillation
+```bash
+python -m pip install ./examples
+raster-eval --capabilities M --sources MATH --limit 5 --output runs/math
+```
 
-**MP-OPD** adapts an image-input student using a frozen teacher that additionally receives the original question text.
+By default, the evaluator loads Qwen3-VL-8B-Instruct with Transformers. It applies source-specific scoring rules and automatically runs a semantic grading pass for SimpleQA and Chinese-SimpleQA before reporting final accuracy.
 
-1. The student reads the question image and performs recurrent computation through continuous latent tokens.
-2. The student generates an answer from the image and accumulated latent states.
-3. The teacher scores that same answer under the same generated answer prefixes, with access to the additional question text.
-4. On-policy distillation updates the student's LoRA parameters. Standard answer annotations are not used as training targets in MP-OPD.
+## MP-OPD
 
-The final configuration uses eight recurrent latent steps, language-layer LoRA, and input/output embedding LoRA. The previous hidden state is fed directly into the next input-embedding position. The teacher is an independent frozen copy of the pretrained backbone, and the vision encoder remains frozen.
+![MP-OPD student and teacher inputs, recurrent latent steps, and answer-token supervision](assets/mp-opd.png)
 
-![MP-OPD architecture and token-wise supervision](assets/mp-opd.png)
+1. **Read the page.** The student processes the image and feeds its last hidden state back as the next input embedding for eight recurrent steps.
+2. **Generate an answer.** The student retains access to the page throughout generation.
+3. **Score the answer.** A frozen teacher sees the same page plus the original question text. It scores each student-generated token given the same answer prefix.
+4. **Update the student.** The teacher's token scores guide LoRA updates to the language layers, input embeddings, and output head. The vision encoder stays frozen. Training requires no reference answers.
 
-*The student reads the image through latent recurrence. The text-privileged teacher supervises the student's generated trajectory at the answer-token positions.*
+At inference time, the student needs only the rendered page and the instructions.
 
-## Release status
+## Training and Inference
 
-| Component | Status |
-| --- | --- |
-| Project overview and paper figures | Available in this repository |
-| Final-model training and inference code | Coming soon |
-| Dataset and evaluation guide | [Raster-200k on Hugging Face](https://huggingface.co/datasets/CNhow/Raster-200k) |
+Coming soon.
 
-The upcoming code release will focus on the final model's training and inference workflow. Ablation implementations, experiment outputs, and intermediate training artifacts are outside its scope.
-
-Paper and model links and citation details will be added when their public release locations are available.
+## Citation
